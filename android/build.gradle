@@ -1,0 +1,24 @@
+// Top-level build file — esqueleto do projeto Android (Capacitor 7).
+// A GitHub Action recria esta pasta com `npx cap add android`.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.5.2'
+    }
+}
+
+apply from: 'variables.gradle'
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}
