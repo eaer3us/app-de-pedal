@@ -1,1 +1,57 @@
 
+name: Build APK
+
+# Gera o APK debug do App de Pedal.
+# Como usar: suba este projeto num repositório do GitHub e a Action roda
+# sozinha a cada push na branch main (ou em Actions > Build APK > Run workflow).
+# O APK sai em Actions > (rodada) > Artifacts > app-de-pedal-debug.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # O esqueleto em android/ é só referência: recriamos o projeto
+      # nativo com o Capacitor instalado, para garantir compatibilidade.
+      # (Se preferir manter o esqueleto, remova o `rm -rf android` e
+      # troque o passo por `npx cap sync android`.)
+      - name: Gerar projeto Android
+        run: |
+          rm -rf android
+          npx cap add android
+          node scripts/patch-android.js
+          npx cap sync android
+
+      - name: Gerar APK debug
+        run: cd android && ./gradlew assembleDebug --stacktrace
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-de-pedal-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
