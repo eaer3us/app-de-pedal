@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">App de Pedal</string>
+    <!-- Nome do canal da notificação persistente do rastreio em segundo plano -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Pedal em andamento</string>
+</resources>
