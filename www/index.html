@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f12">
+<meta name="description" content="App de Pedal — rastreador de ciclismo com GPS, distância, velocidade média e histórico semanal. Sem Strava.">
+<title>App de Pedal</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%237c3aed'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f12; --card: #1a1a20; --card2: #22222a; --text: #f4f4f5;
+    --muted: #a1a1aa; --accent: #7c3aed; --accent2: #a78bfa; --green: #22c55e;
+    --red: #ef4444; --amber: #f59e0b; --border: #2e2e38;
+  }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 48px; }
+  header { text-align: center; padding: 12px 0 4px; }
+  header h1 { font-size: 28px; letter-spacing: .5px; }
+  header h1 span { color: var(--accent2); }
+  header p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-top: 14px; }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; }
+  .big { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 15px; color: var(--muted); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .stat { background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 12px; padding: 14px 12px; font-weight: 700; }
+  .btn-primary { background: var(--accent); color: #fff; width: 100%; font-size: 18px; padding: 16px; }
+  .btn-primary:disabled { opacity: .5; }
+  .btn-green { background: var(--green); color: #052e12; }
+  .btn-ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); padding: 8px 10px; font-size: 13px; }
+  .btn-small { padding: 8px 10px; font-size: 13px; }
+  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .type-btn { background: var(--card2); color: var(--text); border: 2px solid var(--border); padding: 12px 8px; font-size: 14px; border-radius: 12px; }
+  .type-btn.active { border-color: var(--accent); background: #2a1b4d; color: #fff; }
+  .gps { font-size: 13px; padding: 10px 12px; border-radius: 10px; margin-top: 12px; background: var(--card2); color: var(--muted); }
+  .gps.ok { color: var(--green); }
+  .gps.warn { color: var(--amber); }
+  .gps.err { color: var(--red); }
+  .progress { height: 10px; background: var(--card2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; background: var(--accent); width: 0%; transition: width .3s; }
+  .progress > div.fds { background: var(--green); }
+  .summary-line { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .summary-line:last-child { border-bottom: none; }
+  .summary-line b { font-variant-numeric: tabular-nums; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font: inherit; font-size: 16px; }
+  .ride { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .ride:last-child { border-bottom: none; }
+  .ride .info b { font-size: 15px; }
+  .ride .info span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ride .km { font-size: 18px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ride .actions { display: flex; gap: 6px; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 12px 0; }
+  .hidden { display: none !important; }
+  .recording { border-color: var(--green); }
+  .recording .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 6px; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .modal .sheet { background: var(--card); border-radius: 20px 20px 0 0; padding: 20px; width: 100%; max-width: 560px; }
+  .modal h2 { margin-bottom: 8px; }
+  .modal .big { font-size: 36px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🚲 App de <span>Pedal</span></h1>
+    <p>GPS em segundo plano no APK &bull; sem Strava &bull; dados só no seu celular</p>
+  </header>
+
+  <!-- Resumo da semana -->
+  <section class="card" id="weekCard">
+    <h2>Esta semana (segunda a domingo)</h2>
+    <div class="summary-line"><span>Total pedalado</span><b id="weekTotal">0,0 km</b></div>
+    <div class="summary-line"><span>Trajeto casa &harr; trabalho</span><b id="weekCommute">0,0 km</b></div>
+    <div class="summary-line"><span>Fim de semana</span><b id="weekWeekend">0,0 km</b></div>
+    <div class="summary-line"><span>Meta de trajeto: 156 km/semana</span><b id="weekPct">0%</b></div>
+    <div class="progress"><div id="weekBar"></div></div>
+    <div class="progress" style="margin-top:6px"><div class="fds" id="weekendBar"></div></div>
+  </section>
+
+  <!-- Gravação ao vivo -->
+  <section class="card" id="trackCard">
+    <h2><span id="recDot"></span>Pedal ao vivo</h2>
+    <div class="types" id="typePicker">
+      <button class="type-btn active" data-type="ida">🏠➡️🏢 Ida trabalho</button>
+      <button class="type-btn" data-type="volta">🏢➡️🏠 Volta trabalho</button>
+      <button class="type-btn" data-type="fds">🌳 Fim de semana</button>
+      <button class="type-btn" data-type="outro">🚲 Outro</button>
+    </div>
+    <div style="text-align:center; padding: 8px 0 4px;">
+      <span class="big" id="liveDist">0,00</span> <span class="unit">km</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="liveTime">00:00:00</b><span>tempo</span></div>
+      <div class="stat"><b id="liveAvg">0,0 km/h</b><span>velocidade média</span></div>
+      <div class="stat"><b id="liveSpeed">0,0 km/h</b><span>velocidade atual</span></div>
+      <div class="stat"><b id="liveAcc">—</b><span>precisão do GPS</span></div>
+    </div>
+    <div class="gps" id="gpsStatus">GPS parado. Toque em INICIAR PEDAL para começar.</div>
+    <div style="margin-top:14px" class="row">
+      <button class="btn-primary" id="btnStart">▶ INICIAR PEDAL</button>
+    </div>
+    <div style="margin-top:8px" class="row hidden" id="liveControls">
+      <button class="btn-ghost" id="btnPause">⏸ Pausar</button>
+      <button class="btn-green" id="btnFinish">■ Terminar</button>
+    </div>
+  </section>
+
+  <!-- Lançamento manual -->
+  <section class="card">
+    <h2>✏️ Lançamento manual</h2>
+    <p style="font-size:13px;color:var(--muted)">Pedalou sem gravar? Lança aqui. O trajeto do trabalho já vem com 13 km.</p>
+    <form id="manualForm">
+      <label for="mDate">Data</label>
+      <input type="date" id="mDate" required>
+      <label for="mKm">Distância (km)</label>
+      <input type="number" id="mKm" step="0.1" min="0.1" value="13" required>
+      <label for="mMin">Duração (minutos)</label>
+      <input type="number" id="mMin" step="1" min="1" value="45" required>
+      <label for="mType">Tipo</label>
+      <select id="mType">
+        <option value="ida">Ida trabalho</option>
+        <option value="volta">Volta trabalho</option>
+        <option value="fds">Fim de semana</option>
+        <option value="outro">Outro</option>
+      </select>
+      <div style="margin-top:14px" class="row">
+        <button type="submit" class="btn-primary" id="btnManualSave">Salvar pedal</button>
+        <button type="button" class="btn-ghost hidden" id="btnManualCancel">Cancelar edição</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Histórico -->
+  <section class="card">
+    <h2>📋 Histórico</h2>
+    <div id="history"></div>
+  </section>
+
+  <footer>App de Pedal v1.0 • Seus pedais ficam salvos neste aparelho (localStorage).</footer>
+</div>
+
+<!-- Resumo ao terminar -->
+<div class="modal hidden" id="finishModal">
+  <div class="sheet">
+    <h2>Pedal finalizado 🎉</h2>
+    <div style="text-align:center; padding: 8px 0;">
+      <span class="big" id="finDist">0,0</span> <span class="unit">km</span>
+    </div>
+    <div class="summary-line"><span>Tempo</span><b id="finTime">—</b></div>
+    <div class="summary-line"><span>Velocidade média</span><b id="finAvg">—</b></div>
+    <div class="summary-line"><span>Tipo</span><b id="finType">—</b></div>
+    <div style="margin-top:16px" class="row">
+      <button class="btn-green" id="btnSaveRide">Salvar</button>
+      <button class="btn-ghost" id="btnDiscardRide">Descartar</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* App de Pedal — standalone, sem servidor. Tudo salvo em localStorage. */
+var LS_KEY = 'appdepedal.rides.v1';
+var COMMUTE_WEEKLY_KM = 156; // 13 km x 2 por dia, seg a sáb
+var TYPE_LABELS = { ida: 'Ida trabalho', volta: 'Volta trabalho', fds: 'Fim de semana', outro: 'Outro' };
+
+function $(id) { return document.getElementById(id); }
+function fmtKm(km) { return km.toFixed(1).replace('.', ',') + ' km'; }
+function fmtKm2(km) { return km.toFixed(2).replace('.', ','); }
+function fmtSpeed(kmh) { return kmh.toFixed(1).replace('.', ',') + ' km/h'; }
+function fmtHMS(totalSec) {
+  totalSec = Math.max(0, Math.floor(totalSec));
+  var h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
+  function p(n) { return (n < 10 ? '0' : '') + n; }
+  return p(h) + ':' + p(m) + ':' + p(s);
+}
+function fmtDate(iso) {
+  var d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+function todayISO() {
+  var d = new Date();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/* ---------- Armazenamento ---------- */
+function loadRides() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function saveRides(rides) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(rides)); } catch (e) {}
+}
+function addRide(ride) {
+  var rides = loadRides();
+  rides.push(ride);
+  saveRides(rides);
+  renderAll();
+}
+
+/* ---------- Semana (segunda a domingo) ---------- */
+function weekBounds() {
+  var now = new Date();
+  var day = now.getDay(); // 0 dom ... 6 sáb
+  var diffToMon = (day + 6) % 7; // dias desde segunda
+  var mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMon, 0, 0, 0);
+  var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 23, 59, 59);
+  return { start: mon, end: sun };
+}
+function renderWeek() {
+  var b = weekBounds();
+  var total = 0, commute = 0, weekend = 0;
+  loadRides().forEach(function (r) {
+    var d = new Date(r.start);
+    if (d >= b.start && d <= b.end) {
+      total += r.distanceKm;
+      if (r.type === 'ida' || r.type === 'volta') commute += r.distanceKm;
+      if (r.type === 'fds') weekend += r.distanceKm;
+    }
+  });
+  $('weekTotal').textContent = fmtKm(total);
+  $('weekCommute').textContent = fmtKm(commute);
+  $('weekWeekend').textContent = fmtKm(weekend);
+  var pct = Math.min(100, Math.round((commute / COMMUTE_WEEKLY_KM) * 100));
+  $('weekPct').textContent = pct + '%';
+  $('weekBar').style.width = pct + '%';
+  $('weekendBar').style.width = Math.min(100, Math.round((weekend / 100) * 100)) + '%';
+}
+
+/* ---------- Histórico ---------- */
+var editingId = null;
+function renderHistory() {
+  var box = $('history');
+  var rides = loadRides().slice().sort(function (a, b) { return new Date(b.start) - new Date(a.start); });
+  if (!rides.length) {
+    box.innerHTML = '<p class="empty">Nenhum pedal registrado ainda.<br>Grava um pedal ou lança manual abaixo.</p>';
+    return;
+  }
+  box.innerHTML = '';
+  rides.forEach(function (r) {
+    var avg = r.durationSec > 0 ? (r.distanceKm / (r.durationSec / 3600)) : 0;
+    var div = document.createElement('div');
+    div.className = 'ride';
+    var info = document.createElement('div');
+    info.className = 'info';
+    var b = document.createElement('b');
+    b.textContent = TYPE_LABELS[r.type] || 'Outro';
+    var span = document.createElement('span');
+    span.textContent = fmtDate(r.start.slice(0, 10)) + ' • ' + fmtHMS(r.durationSec) + ' • ' + fmtSpeed(avg) + (r.source === 'manual' ? ' • manual' : ' • GPS');
+    info.appendChild(b); info.appendChild(span);
+    var km = document.createElement('div');
+    km.className = 'km';
+    km.textContent = fmtKm(r.distanceKm);
+    var acts = document.createElement('div');
+    acts.className = 'actions';
+    var btnEdit = document.createElement('button');
+    btnEdit.className = 'btn-ghost btn-small';
+    btnEdit.textContent = 'Editar';
+    btnEdit.addEventListener('click', function () { startEdit(r); });
+    var btnDel = document.createElement('button');
+    btnDel.className = 'btn-danger';
+    btnDel.textContent = 'Apagar';
+    btnDel.addEventListener('click', function () {
+      if (confirm('Apagar este pedal de ' + fmtKm(r.distanceKm) + '?')) {
+        saveRides(loadRides().filter(function (x) { return x.id !== r.id; }));
+        renderAll();
+      }
+    });
+    acts.appendChild(btnEdit); acts.appendChild(btnDel);
+    div.appendChild(info); div.appendChild(km); div.appendChild(acts);
+    box.appendChild(div);
+  });
+}
+function renderAll() { renderWeek(); renderHistory(); }
+
+/* ---------- Lançamento manual / edição ---------- */
+function startEdit(r) {
+  editingId = r.id;
+  $('mDate').value = r.start.slice(0, 10);
+  $('mKm').value = r.distanceKm;
+  $('mMin').value = Math.max(1, Math.round(r.durationSec / 60));
+  $('mType').value = r.type;
+  $('btnManualSave').textContent = 'Salvar edição';
+  $('btnManualCancel').classList.remove('hidden');
+  document.querySelector('form#manualForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function resetManualForm() {
+  editingId = null;
+  $('mDate').value = todayISO();
+  $('mKm').value = 13;
+  $('mMin').value = 45;
+  $('mType').value = 'ida';
+  $('btnManualSave').textContent = 'Salvar pedal';
+  $('btnManualCancel').classList.add('hidden');
+}
+
+/* ---------- GPS / gravação ao vivo ---------- */
+var track = null; // {type, startMs, activeMs, lastTickMs, paused, distanceM, lastPos, watchId, bgWatcherId, timerId, wakeLock, usingBg, lastSpeedKmh}
+
+function haversineM(a, b) {
+  var R = 6371000, toRad = Math.PI / 180;
+  var dLat = (b.lat - a.lat) * toRad, dLon = (b.lon - a.lon) * toRad;
+  var la1 = a.lat * toRad, la2 = b.lat * toRad;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function setGps(msg, cls) {
+  var el = $('gpsStatus');
+  el.textContent = msg;
+  el.className = 'gps' + (cls ? ' ' + cls : '');
+}
+function getBgPlugin() {
+  try {
+    var cap = window.Capacitor;
+    if (cap && cap.Plugins && cap.Plugins.BackgroundGeolocation) return cap.Plugins.BackgroundGeolocation;
+  } catch (e) {}
+  return null;
+}
+function onPosition(lat, lon, accuracy, speedMs, timeMs) {
+  if (!track || track.paused) return;
+  if (accuracy != null && accuracy > 60) {
+    setGps('Sinal de GPS fraco (precisão de ' + Math.round(accuracy) + ' m). Vá para um lugar aberto — os pontos ruins estão sendo ignorados.', 'warn');
+    return;
+  }
+  var now = Date.now();
+  var pos = { lat: lat, lon: lon, t: timeMs || now };
+  if (track.lastPos) {
+    var dM = haversineM(track.lastPos, pos);
+    var dtSec = Math.max(1, (pos.t - track.lastPos.t) / 1000);
+    var impliedKmh = (dM / dtSec) * 3.6;
+    if (impliedKmh > 90) return; // salto impossível: ponto ruim, ignora
+    if (dM < 2) { /* parado: não soma ruído */ }
+    else track.distanceM += dM;
+  }
+  track.lastPos = pos;
+  if (speedMs != null && speedMs >= 0) track.lastSpeedKmh = speedMs * 3.6;
+  $('liveAcc').textContent = accuracy != null ? Math.round(accuracy) + ' m' : '—';
+  setGps(track.usingBg ? 'Gravando em segundo plano (GPS ativo). Pode bloquear a tela.' : 'Gravando por GPS… mantenha o app aberto.', 'ok');
+  renderLive();
+}
+function onGpsError(err) {
+  var code = err && err.code;
+  if (code === 1 || (err && err.message && /NOT_AUTHORIZED/i.test(err.message))) {
+    setGps('Permissão de localização negada. Libere em Ajustes do Android > Apps > App de Pedal > Permissão > Localização > "Sempre" (o tempo todo) e tente de novo. Ou use o lançamento manual.', 'err');
+  } else if (code === 3) {
+    setGps('GPS demorando para responder (tempo esgotado). Vá para um lugar aberto e toque em INICIAR PEDAL de novo.', 'warn');
+  } else {
+    setGps('GPS indisponível no momento (' + (err && err.message ? err.message : 'erro desconhecido') + '). Use o lançamento manual.', 'err');
+  }
+  stopWatchers();
+}
+function startWatchers() {
+  var bg = getBgPlugin();
+  if (bg) {
+    track.usingBg = true;
+    bg.addWatcher({
+      backgroundMessage: 'Pedal em andamento — App de Pedal registrando seu trajeto.',
+      backgroundTitle: 'App de Pedal',
+      requestPermissions: true,
+      stale: false,
+      distanceFilter: 10
+    }, function (location, error) {
+      if (error) { onGpsError(error); return; }
+      if (location) onPosition(location.latitude, location.longitude, location.accuracy, location.speed, location.time);
+    }).then(function (id) { track.bgWatcherId = id; }).catch(function (e) { onGpsError(e); });
+    return;
+  }
+  if (!('geolocation' in navigator)) {
+    setGps('Este aparelho/navegador não tem GPS disponível aqui. Use o lançamento manual.', 'err');
+    return;
+  }
+  track.usingBg = false;
+  track.watchId = navigator.geolocation.watchPosition(
+    function (p) { onPosition(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.speed, p.timestamp); },
+    function (e) { onGpsError(e); },
+    { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+  );
+}
+function stopWatchers() {
+  var bg = getBgPlugin();
+  if (track && track.bgWatcherId != null && bg && bg.removeWatcher) {
+    bg.removeWatcher({ id: track.bgWatcherId }).catch(function () {});
+    track.bgWatcherId = null;
+  }
+  if (track && track.watchId != null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(track.watchId);
+    track.watchId = null;
+  }
+}
+function renderLive() {
+  if (!track) return;
+  $('liveDist').textContent = fmtKm2(track.distanceM / 1000);
+  $('liveTime').textContent = fmtHMS(track.activeMs / 1000);
+  var hours = track.activeMs / 3600000;
+  var avg = hours > 0 ? (track.distanceM / 1000) / hours : 0;
+  $('liveAvg').textContent = fmtSpeed(avg);
+  $('liveSpeed').textContent = fmtSpeed(track.lastSpeedKmh || 0);
+}
+function tickLive() {
+  if (!track || track.paused) return;
+  var now = Date.now();
+  track.activeMs += now - track.lastTickMs;
+  track.lastTickMs = now;
+  renderLive();
+}
+function requestWakeLock() {
+  if (!('wakeLock' in navigator)) return;
+  navigator.wakeLock.request('screen').then(function (lock) {
+    if (track) track.wakeLock = lock;
+  }).catch(function () {});
+}
+function releaseWakeLock() {
+  if (track && track.wakeLock) { try { track.wakeLock.release(); } catch (e) {} track.wakeLock = null; }
+}
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && track && !track.paused) requestWakeLock();
+});
+
+function startRide() {
+  var type = document.querySelector('.type-btn.active').dataset.type;
+  track = {
+    type: type, startMs: Date.now(), activeMs: 0, lastTickMs: Date.now(),
+    paused: false, distanceM: 0, lastPos: null, watchId: null, bgWatcherId: null,
+    timerId: null, wakeLock: null, usingBg: false, lastSpeedKmh: 0
+  };
+  $('trackCard').classList.add('recording');
+  $('recDot').innerHTML = '<span class="dot"></span>';
+  $('btnStart').classList.add('hidden');
+  $('liveControls').classList.remove('hidden');
+  $('btnPause').textContent = '⏸ Pausar';
+  document.querySelectorAll('.type-btn').forEach(function (b) { b.disabled = true; });
+  setGps('Buscando sinal de GPS… vá para um lugar aberto.', 'warn');
+  startWatchers();
+  requestWakeLock();
+  track.timerId = setInterval(tickLive, 1000);
+  renderLive();
+}
+function pauseResume() {
+  if (!track) return;
+  if (!track.paused) {
+    track.paused = true;
+    tickLive();
+    stopWatchers();
+    releaseWakeLock();
+    $('btnPause').textContent = '▶ Continuar';
+    setGps('Pausado. Toque em Continuar para voltar a gravar.', 'warn');
+  } else {
+    track.paused = false;
+    track.lastTickMs = Date.now();
+    track.lastPos = null; // evita somar o deslocamento da pausa
+    startWatchers();
+    requestWakeLock();
+    $('btnPause').textContent = '⏸ Pausar';
+    setGps('Gravando por GPS…', 'ok');
+  }
+}
+function finishRide() {
+  if (!track) return;
+  tickLive();
+  stopWatchers();
+  releaseWakeLock();
+  clearInterval(track.timerId);
+  var hours = track.activeMs / 3600000;
+  var avg = hours > 0 ? (track.distanceM / 1000) / hours : 0;
+  $('finDist').textContent = fmtKm2(track.distanceM / 1000);
+  $('finTime').textContent = fmtHMS(track.activeMs / 1000);
+  $('finAvg').textContent = fmtSpeed(avg);
+  $('finType').textContent = TYPE_LABELS[track.type];
+  $('finishModal').classList.remove('hidden');
+}
+function resetTrackUI() {
+  track = null;
+  $('trackCard').classList.remove('recording');
+  $('recDot').innerHTML = '';
+  $('btnStart').classList.remove('hidden');
+  $('liveControls').classList.add('hidden');
+  document.querySelectorAll('.type-btn').forEach(function (b) { b.disabled = false; });
+  $('liveDist').textContent = '0,00';
+  $('liveTime').textContent = '00:00:00';
+  $('liveAvg').textContent = '0,0 km/h';
+  $('liveSpeed').textContent = '0,0 km/h';
+  $('liveAcc').textContent = '—';
+  setGps('GPS parado. Toque em INICIAR PEDAL para começar.', '');
+}
+
+/* ---------- Ligações de tela ---------- */
+document.querySelectorAll('.type-btn').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.type-btn').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+  });
+});
+$('btnStart').addEventListener('click', startRide);
+$('btnPause').addEventListener('click', pauseResume);
+$('btnFinish').addEventListener('click', finishRide);
+$('btnSaveRide').addEventListener('click', function () {
+  if (!track) return;
+  addRide({
+    id: uid(),
+    type: track.type,
+    start: new Date(track.startMs).toISOString(),
+    end: new Date().toISOString(),
+    distanceKm: Math.round((track.distanceM / 1000) * 100) / 100,
+    durationSec: Math.round(track.activeMs / 1000),
+    source: 'gps'
+  });
+  $('finishModal').classList.add('hidden');
+  resetTrackUI();
+});
+$('btnDiscardRide').addEventListener('click', function () {
+  $('finishModal').classList.add('hidden');
+  resetTrackUI();
+});
+$('manualForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var km = parseFloat($('mKm').value);
+  var min = parseFloat($('mMin').value);
+  if (!(km > 0) || !(min > 0)) { alert('Informe distância e duração válidas.'); return; }
+  var date = $('mDate').value || todayISO();
+  var start = new Date(date + 'T12:00:00').toISOString();
+  if (editingId) {
+    var rides = loadRides();
+    var r = rides.find(function (x) { return x.id === editingId; });
+    if (r) {
+      r.start = start; r.distanceKm = km; r.durationSec = Math.round(min * 60); r.type = $('mType').value;
+      saveRides(rides);
+    }
+    resetManualForm();
+    renderAll();
+    return;
+  }
+  addRide({
+    id: uid(),
+    type: $('mType').value,
+    start: start,
+    end: start,
+    distanceKm: km,
+    durationSec: Math.round(min * 60),
+    source: 'manual'
+  });
+  resetManualForm();
+});
+$('btnManualCancel').addEventListener('click', resetManualForm);
+
+/* ---------- Início ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+resetManualForm();
+renderAll();
+</script>
+</body>
+</html>
